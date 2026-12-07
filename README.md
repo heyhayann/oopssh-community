@@ -1,6 +1,6 @@
-# Oopssh Community (by HeyHayann)
+# OOPSSH Community (by HeyHayann)
 
-Public binary & installer distribution for **Oopssh** — a self-hosted Linux VM Management Platform (`linux/amd64` & `linux/arm64`).
+Public binary & installer distribution for **OOPSSH** — a self-hosted Linux VM Management Platform (`linux/amd64` & `linux/arm64`).
 
 ## Quick Install (All 7 Modes)
 

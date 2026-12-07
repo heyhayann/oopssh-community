@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 # ==============================================================================
-# Oopssh — Linux VM Installer & Lifecycle Manager
+# OOPSSH — Linux VM Installer & Lifecycle Manager
 # Copyright (c) 2026 HeyHayann (Bently Rafa). All rights reserved.
 # Official Websites: https://oopssh.com | https://heyhayann.com
 # ==============================================================================
@@ -71,7 +71,7 @@ on_error() {
   local line_no="${1:-unknown}"
   echo ""
   echo "${C_RED}${C_BOLD}========================================================================${C_RESET}"
-  echo "${C_RED}${C_BOLD} [FAILED] Oopssh ${ACTION} failed${C_RESET}"
+  echo "${C_RED}${C_BOLD} [FAILED] OOPSSH ${ACTION} failed${C_RESET}"
   echo "${C_RED}========================================================================${C_RESET}"
   echo "  Stage     : ${CURRENT_STAGE}"
   echo "  Line      : ${line_no}"
@@ -140,7 +140,7 @@ log_cmd() {
 
 usage() {
   cat <<EOF
-Oopssh Installer & Lifecycle Manager by HeyHayann (https://oopssh.com)
+OOPSSH Installer & Lifecycle Manager by HeyHayann (https://oopssh.com)
 
 Usage:
   curl -fsSL https://oopssh.com/install.sh | sudo bash
@@ -156,7 +156,7 @@ Options:
   --tarball=<path>   Install offline from a local release .tar.gz archive
   --update           Update binary & frontend while preserving /var/lib/oopssh & /var/www
   --repair           Verify & repair directories, permissions, SQLite integrity & systemd
-  --uninstall        Stop & remove Oopssh service, binary & /opt/oopssh
+  --uninstall        Stop & remove OOPSSH service, binary & /opt/oopssh
   --keep-services    With --uninstall: keep /var/www services & /var/lib/oopssh data
   --purge-all        With --uninstall: also remove /var/lib/oopssh data & /etc/oopssh
   -y, --yes, --force Confirm switching from an existing different mode without prompting
@@ -223,7 +223,7 @@ detect_arch() {
     x86_64|amd64) echo "amd64" ;;
     aarch64|arm64) echo "arm64" ;;
     *)
-      echo "${C_RED}[ERR] Unsupported CPU architecture: ${raw_arch}. Oopssh supports amd64 and arm64.${C_RESET}" >&2
+      echo "${C_RED}[ERR] Unsupported CPU architecture: ${raw_arch}. OOPSSH supports amd64 and arm64.${C_RESET}" >&2
       exit 1
       ;;
   esac
@@ -231,7 +231,7 @@ detect_arch() {
 
 require_linux_systemd() {
   if [ "$(uname -s)" != "Linux" ]; then
-    echo "${C_RED}[ERR] Oopssh server installer supports Linux VMs only (detected: $(uname -s)).${C_RESET}" >&2
+    echo "${C_RED}[ERR] OOPSSH server installer supports Linux VMs only (detected: $(uname -s)).${C_RESET}" >&2
     exit 1
   fi
   for bin in curl tar sha256sum systemctl; do
@@ -365,7 +365,7 @@ EOF
 
   cat >"$SERVICE_FILE" <<EOF
 [Unit]
-Description=Oopssh Control Plane (by HeyHayann)
+Description=OOPSSH Control Plane (by HeyHayann)
 After=network.target
 
 [Service]
@@ -399,7 +399,7 @@ verify_health() {
     sleep 0.5
   done
   if [ "$ok" -ne 1 ]; then
-    echo "${C_RED}[ERR] Oopssh did not respond on http://127.0.0.1:${port}/health${C_RESET}" >&2
+    echo "${C_RED}[ERR] OOPSSH did not respond on http://127.0.0.1:${port}/health${C_RESET}" >&2
     journalctl -u oopssh.service -n 25 --no-pager >>"$LOG_FILE" 2>&1 || true
     return 1
   fi
@@ -413,10 +413,10 @@ confirm_mode_switch() {
     return 0
   fi
 
-  echo "${C_YELLOW}${C_BOLD}[WARN] Existing Oopssh installation detected with a different mode.${C_RESET}"
+  echo "${C_YELLOW}${C_BOLD}[WARN] Existing OOPSSH installation detected with a different mode.${C_RESET}"
   echo "  Installed Mode : ${PREV_MODE}${PREV_VERSION:+ (${PREV_VERSION})}"
   echo "  Requested Mode : ${MODE}"
-  echo "  Note           : Only one Oopssh edition runs per VM on the default paths/port (${SERVER_PORT})."
+  echo "  Note           : Only one OOPSSH edition runs per VM on the default paths/port (${SERVER_PORT})."
   echo "                   Proceeding replaces the binary, frontend, and systemd unit, updates"
   echo "                   OOPSSH_MODE=${MODE} in ${ENV_FILE}, and keeps ${DATA_DIR} & ${WWW_ROOT}."
   echo ""
@@ -429,9 +429,9 @@ confirm_mode_switch() {
 
   local reply=""
   if [ -t 0 ]; then
-    read -r -p "  Switch Oopssh from '${PREV_MODE}' to '${MODE}'? [y/N]: " reply || true
+    read -r -p "  Switch OOPSSH from '${PREV_MODE}' to '${MODE}'? [y/N]: " reply || true
   elif { exec 3<>/dev/tty; } 2>/dev/null; then
-    printf "  Switch Oopssh from '%s' to '%s'? [y/N]: " "$PREV_MODE" "$MODE" >&3
+    printf "  Switch OOPSSH from '%s' to '%s'? [y/N]: " "$PREV_MODE" "$MODE" >&3
     read -r reply <&3 || true
     exec 3<&-
   else
@@ -503,7 +503,7 @@ run_install_or_update() {
     cp -f "${DATA_DIR}/oopssh.db" "${DATA_DIR}/oopssh.db.bak"
   fi
 
-  render_progress 5 "$TOTAL_STEPS" "Extracting Oopssh binary & frontend assets..."
+  render_progress 5 "$TOTAL_STEPS" "Extracting OOPSSH binary & frontend assets..."
   local unpack_dir="${TMP_DIR}/unpack"
   mkdir -p "$unpack_dir"
   tar -xzf "$archive_path" -C "$unpack_dir"
@@ -555,9 +555,9 @@ run_install_or_update() {
 
   echo ""
   echo "${C_GREEN}${C_BOLD}========================================================================${C_RESET}"
-  echo "${C_GREEN}${C_BOLD} [SUCCESS] Oopssh is installed and running!${C_RESET}"
+  echo "${C_GREEN}${C_BOLD} [SUCCESS] OOPSSH is installed and running!${C_RESET}"
   echo "${C_GREEN}${C_BOLD}========================================================================${C_RESET}"
-  echo "  Product      : Oopssh by HeyHayann (${installed_ver})"
+  echo "  Product      : OOPSSH by HeyHayann (${installed_ver})"
   if [ -n "$PREV_MODE" ] && [ "$PREV_MODE" != "$MODE" ]; then
     echo "  Previous     : ${PREV_MODE}${PREV_VERSION:+ (${PREV_VERSION})}"
   elif [ -n "$PREV_VERSION" ] && [ "$PREV_VERSION" != "$installed_ver" ]; then
@@ -601,7 +601,7 @@ run_repair() {
   verify_health
 
   echo ""
-  echo "${C_GREEN}${C_BOLD}[SUCCESS] Oopssh repair completed and oopssh.service is active.${C_RESET}"
+  echo "${C_GREEN}${C_BOLD}[SUCCESS] OOPSSH repair completed and oopssh.service is active.${C_RESET}"
 }
 
 run_uninstall() {
@@ -612,7 +612,7 @@ run_uninstall() {
   rm -f "$SERVICE_FILE"
   systemctl daemon-reload >/dev/null 2>&1 || true
 
-  render_progress 2 "$TOTAL_STEPS" "Removing Oopssh binaries & frontend bundle..."
+  render_progress 2 "$TOTAL_STEPS" "Removing OOPSSH binaries & frontend bundle..."
   rm -f "$INSTALL_BIN" "$RUNNER_BRIDGE_BIN"
   rm -rf "$OPT_DIR"
 
@@ -623,7 +623,7 @@ run_uninstall() {
 
   render_progress 4 "$TOTAL_STEPS" "Finalizing uninstall..."
   echo ""
-  echo "${C_GREEN}${C_BOLD}[SUCCESS] Oopssh has been removed from this VM.${C_RESET}"
+  echo "${C_GREEN}${C_BOLD}[SUCCESS] OOPSSH has been removed from this VM.${C_RESET}"
   if [ "$PURGE_ALL" -eq 0 ] || [ "$KEEP_SERVICES" -eq 1 ]; then
     echo "  Preserved: ${WWW_ROOT} (and ${DATA_DIR} unless --purge-all was passed)."
   fi

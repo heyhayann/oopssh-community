@@ -1,5 +1,5 @@
 HEYHAYANN PROPRIETARY SOFTWARE END-USER LICENSE AGREEMENT (EULA)
-Oopssh — Virtual Machine Management Platform
+OOPSSH — Virtual Machine Management Platform
 Copyright (c) 2026 HeyHayann (Bently Rafa). All rights reserved.
 Official Websites: https://oopssh.com | https://heyhayann.com
 
@@ -8,7 +8,7 @@ IMPORTANT — READ CAREFULLY BEFORE INSTALLING OR USING OOPSSH:
 This End-User License Agreement ("Agreement") is a legal agreement between you
 (either an individual or a single legal entity, "You") and HeyHayann, a sole
 proprietorship owned and operated by Bently Rafa in the Republic of the
-Philippines ("HeyHayann", "Licensor"), governing your use of the Oopssh software,
+Philippines ("HeyHayann", "Licensor"), governing your use of the OOPSSH software,
 compiled binaries, installers, documentation, and related tools ("Software").
 
 By downloading, installing, or using the Software, You agree to be bound by
@@ -17,7 +17,7 @@ the terms of this Agreement.
 1. OWNERSHIP & INTELLECTUAL PROPERTY
    The Software—including all source code, compiled binaries, UI assets,
    architecture, documentation, and branding—is private, proprietary, and the
-   exclusive intellectual property of HeyHayann (Bently Rafa). "Oopssh" and
+   exclusive intellectual property of HeyHayann (Bently Rafa). "OOPSSH" and
    "HeyHayann" are trademarks and trade names of HeyHayann. No title or
    ownership of intellectual property rights in the Software is transferred to
    You. All rights not expressly granted herein are reserved by HeyHayann.
@@ -26,19 +26,19 @@ the terms of this Agreement.
    2.1 Community / Starter Edition (Freeware — Single-VM Binary)
        Subject to your compliance with this Agreement, HeyHayann grants You a
        non-exclusive, non-transferable, revocable, royalty-free license to
-       install and run the compiled Oopssh Community / Starter binary on a
+       install and run the compiled OOPSSH Community / Starter binary on a
        single virtual machine or host per installation, for personal or internal
        commercial workloads.
 
    2.2 Pro Edition (Commercial — Native Desktop App)
        Requires an active paid Pro subscription/license from HeyHayann. Grants
-       licensed use of the Oopssh Desktop Application (macOS, Windows, Linux)
-       to connect to and manage multiple enrolled Oopssh VMs within your
+       licensed use of the OOPSSH Desktop Application (macOS, Windows, Linux)
+       to connect to and manage multiple enrolled OOPSSH VMs within your
        permitted device/seat quota.
 
    2.3 Enterprise Edition (Commercial — Desktop App + Team Fleet Hub)
        Requires an active paid Enterprise agreement/license from HeyHayann.
-       Grants licensed organizational use of the Oopssh Desktop Application,
+       Grants licensed organizational use of the OOPSSH Desktop Application,
        Self-Hosted Team Fleet Hub, unlimited fleet capabilities, and any
        agreed Done-For-You Environment Setup or SLA services.
 
@@ -50,12 +50,12 @@ the terms of this Agreement.
        source code or cryptographic keys of the Software, except to the extent
        strictly permitted by mandatory applicable law;
    (c) Redistribute, sublicense, rent, lease, lend, sell, or bundle the
-       Software (or offer Oopssh itself as a competing hosted control plane or
+       Software (or offer OOPSSH itself as a competing hosted control plane or
        resold product) to third parties;
    (d) Bypass, disable, or tamper with license verification, seat checks, or
        hub pairing controls; or
    (e) Remove, obscure, or alter any copyright, trademark, or proprietary
-       notices ("Oopssh", "HeyHayann") in the Software or UI.
+       notices ("OOPSSH", "HeyHayann") in the Software or UI.
 
 4. USER RESPONSIBILITIES ON MANAGED VMS
    You are solely responsible for the security, backups, firewall rules,
