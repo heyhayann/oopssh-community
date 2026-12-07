@@ -3,7 +3,7 @@ set -Eeuo pipefail
 
 # ==============================================================================
 # OOPSSH — Linux VM Installer & Lifecycle Manager
-# Copyright (c) 2026 HeyHayann (Bently Rafa). All rights reserved.
+# Copyright (c) 2026 HeyHayann. All rights reserved.
 # Official Websites: https://oopssh.com | https://heyhayann.com
 # ==============================================================================
 
@@ -574,7 +574,7 @@ run_install_or_update() {
   echo "    2. Manage service : systemctl status oopssh.service"
   echo "    3. Maintenance    : sudo oopssh update | sudo oopssh repair"
   echo ""
-  echo "  License: Copyright (c) 2026 HeyHayann (Bently Rafa) · Proprietary EULA"
+  echo "  License: Copyright (c) 2026 HeyHayann · Proprietary EULA"
   echo "  Website: https://oopssh.com | https://heyhayann.com"
   echo "${C_GREEN}${C_BOLD}========================================================================${C_RESET}"
 }
