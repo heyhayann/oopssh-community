@@ -30,9 +30,12 @@ RELEASE_TAG="${OOPSSH_TAG:-}"
 RELEASE_REPO="$DEFAULT_REPO"
 SERVER_PORT="$DEFAULT_PORT"
 PORT_EXPLICIT=0
+FORCE_MODE_SWITCH=0
 PURGE_ALL=0
 KEEP_SERVICES=0
 CUSTOM_TARBALL=""
+PREV_VERSION=""
+PREV_MODE=""
 
 CURRENT_STEP=0
 TOTAL_STEPS=8
@@ -156,6 +159,7 @@ Options:
   --uninstall        Stop & remove Oopssh service, binary & /opt/oopssh
   --keep-services    With --uninstall: keep /var/www services & /var/lib/oopssh data
   --purge-all        With --uninstall: also remove /var/lib/oopssh data & /etc/oopssh
+  -y, --yes, --force Confirm switching from an existing different mode without prompting
   -h, --help         Show this help message
 EOF
 }
@@ -193,6 +197,7 @@ parse_args() {
       --uninstall|--delete) ACTION="uninstall" ;;
       --keep-services) KEEP_SERVICES=1 ;;
       --purge-all) PURGE_ALL=1 ;;
+      -y|--yes|--force) FORCE_MODE_SWITCH=1 ;;
       -h|--help) usage; exit 0 ;;
       *)
         echo "${C_RED}[ERR] Unknown argument: $1${C_RESET}" >&2
@@ -261,29 +266,40 @@ resolve_release_tag() {
   fi
 
   local api_url="https://api.github.com/repos/${RELEASE_REPO}/releases"
-  local json=""
-  if ! json="$(github_curl "${api_url}?per_page=30" 2>>"$LOG_FILE")"; then
-    echo "${C_RED}[ERR] Unable to query GitHub releases for ${RELEASE_REPO}. Pass --tag=<tag> or set GITHUB_TOKEN if the repo is private.${C_RESET}" >&2
-    return 1
-  fi
-
-  # Match mode-prefixed tag first (e.g. monitoring-v0.1.0), else standard v* tag (for mode=all).
-  local tags
-  tags="$(printf '%s\n' "$json" | sed -n 's/.*"tag_name":[[:space:]]*"\([^"]*\)".*/\1/p')"
+  local page=1
+  local max_pages=5
   local matched=""
-  if [ "$MODE" != "all" ]; then
-    matched="$(printf '%s\n' "$tags" | grep -E "^${MODE}-v" | head -n 1 || true)"
-  else
-    matched="$(printf '%s\n' "$tags" | grep -E "^v" | head -n 1 || true)"
-  fi
-  if [ -z "$matched" ]; then
-    matched="$(printf '%s\n' "$tags" | head -n 1 || true)"
-  fi
-  if [ -z "$matched" ]; then
-    echo "${C_RED}[ERR] No GitHub release tags found in ${RELEASE_REPO}.${C_RESET}" >&2
-    return 1
-  fi
-  echo "$matched"
+
+  while [ "$page" -le "$max_pages" ]; do
+    local json=""
+    if ! json="$(github_curl "${api_url}?per_page=100&page=${page}" 2>>"$LOG_FILE")"; then
+      echo "${C_RED}[ERR] Unable to query GitHub releases for ${RELEASE_REPO}. Pass --tag=<tag> or set GITHUB_TOKEN if the repo is private.${C_RESET}" >&2
+      return 1
+    fi
+
+    # Match mode-prefixed tag (e.g. monitoring-v0.1.0), else standard v* tag (for mode=all).
+    local tags
+    tags="$(printf '%s\n' "$json" | sed -n 's/.*"tag_name":[[:space:]]*"\([^"]*\)".*/\1/p')"
+    if [ -z "$tags" ]; then
+      break
+    fi
+
+    if [ "$MODE" != "all" ]; then
+      matched="$(printf '%s\n' "$tags" | grep -E "^${MODE}-v" | head -n 1 || true)"
+    else
+      matched="$(printf '%s\n' "$tags" | grep -E "^v" | head -n 1 || true)"
+    fi
+
+    if [ -n "$matched" ]; then
+      echo "$matched"
+      return 0
+    fi
+
+    page=$((page + 1))
+  done
+
+  echo "${C_RED}[ERR] No GitHub release tag found for mode '${MODE}' in ${RELEASE_REPO}. Pass --tag=<tag> explicitly.${C_RESET}" >&2
+  return 1
 }
 
 detect_vm_ip() {
@@ -299,6 +315,19 @@ ensure_system_pm2_user() {
   if ! id system-pm2 >/dev/null 2>&1; then
     log_cmd useradd --system --create-home --shell /bin/bash system-pm2
   fi
+}
+
+set_env_var() {
+  local key="$1"
+  local val="$2"
+  local tmp_env
+  tmp_env="$(mktemp)"
+  if [ -f "$ENV_FILE" ]; then
+    grep -v -E "^${key}=" "$ENV_FILE" >"$tmp_env" || true
+  fi
+  printf '%s=%s\n' "$key" "$val" >>"$tmp_env"
+  mv "$tmp_env" "$ENV_FILE"
+  chmod 640 "$ENV_FILE"
 }
 
 write_systemd_and_env() {
@@ -319,11 +348,19 @@ OOPSSH_MODE=${MODE}
 EOF
     chmod 640 "$ENV_FILE"
   else
-    # Keep existing custom env overrides, ensure core paths/port/mode stay valid if unset.
+    # Keep existing custom env overrides, ensure core paths stay valid, and sync mode/port when changed.
     grep -q '^OOPSSH_DATA_DIR=' "$ENV_FILE" || echo "OOPSSH_DATA_DIR=${DATA_DIR}" >>"$ENV_FILE"
     grep -q '^OOPSSH_FRONTEND_DIR=' "$ENV_FILE" || echo "OOPSSH_FRONTEND_DIR=${FRONTEND_DIR}" >>"$ENV_FILE"
-    grep -q '^SERVER_PORT=' "$ENV_FILE" || echo "SERVER_PORT=${SERVER_PORT}" >>"$ENV_FILE"
-    grep -q '^OOPSSH_MODE=' "$ENV_FILE" || echo "OOPSSH_MODE=${MODE}" >>"$ENV_FILE"
+    if [ "$PORT_EXPLICIT" -eq 1 ] || [ -n "${OOPSSH_PORT:-}" ]; then
+      set_env_var "SERVER_PORT" "$SERVER_PORT"
+    else
+      grep -q '^SERVER_PORT=' "$ENV_FILE" || echo "SERVER_PORT=${SERVER_PORT}" >>"$ENV_FILE"
+    fi
+    if [ "$ACTION" = "install" ] || [ "$MODE_EXPLICIT" -eq 1 ] || [ -n "${OOPSSH_MODE:-}" ]; then
+      set_env_var "OOPSSH_MODE" "$MODE"
+    else
+      grep -q '^OOPSSH_MODE=' "$ENV_FILE" || echo "OOPSSH_MODE=${MODE}" >>"$ENV_FILE"
+    fi
   fi
 
   cat >"$SERVICE_FILE" <<EOF
@@ -368,7 +405,55 @@ verify_health() {
   fi
 }
 
+confirm_mode_switch() {
+  if [ -z "$PREV_MODE" ] || [ "$PREV_MODE" = "$MODE" ]; then
+    return 0
+  fi
+  if [ ! -x "$INSTALL_BIN" ] && [ ! -f "$ENV_FILE" ]; then
+    return 0
+  fi
+
+  echo "${C_YELLOW}${C_BOLD}[WARN] Existing Oopssh installation detected with a different mode.${C_RESET}"
+  echo "  Installed Mode : ${PREV_MODE}${PREV_VERSION:+ (${PREV_VERSION})}"
+  echo "  Requested Mode : ${MODE}"
+  echo "  Note           : Only one Oopssh edition runs per VM on the default paths/port (${SERVER_PORT})."
+  echo "                   Proceeding replaces the binary, frontend, and systemd unit, updates"
+  echo "                   OOPSSH_MODE=${MODE} in ${ENV_FILE}, and keeps ${DATA_DIR} & ${WWW_ROOT}."
+  echo ""
+
+  if [ "$FORCE_MODE_SWITCH" -eq 1 ]; then
+    echo "  Proceeding with mode switch (--yes/--force)..."
+    echo ""
+    return 0
+  fi
+
+  local reply=""
+  if [ -t 0 ]; then
+    read -r -p "  Switch Oopssh from '${PREV_MODE}' to '${MODE}'? [y/N]: " reply || true
+  elif { exec 3<>/dev/tty; } 2>/dev/null; then
+    printf "  Switch Oopssh from '%s' to '%s'? [y/N]: " "$PREV_MODE" "$MODE" >&3
+    read -r reply <&3 || true
+    exec 3<&-
+  else
+    echo "${C_RED}[ERR] Refusing to switch '${PREV_MODE}' to '${MODE}' in non-interactive mode.${C_RESET}" >&2
+    echo "  Re-run with --force (or --yes) to switch modes, or run 'sudo oopssh update' to update '${PREV_MODE}'." >&2
+    exit 1
+  fi
+
+  case "${reply:-}" in
+    [yY]|[yY][eE][sS])
+      echo ""
+      ;;
+    *)
+      echo "  Aborted. Existing '${PREV_MODE}' installation was not modified."
+      exit 0
+      ;;
+  esac
+}
+
 run_install_or_update() {
+  confirm_mode_switch
+
   TOTAL_STEPS=8
   render_progress 1 "$TOTAL_STEPS" "Checking Linux host, systemd & CPU architecture..."
   require_linux_systemd
@@ -414,7 +499,7 @@ run_install_or_update() {
     sha256sum "$archive_path" >>"$LOG_FILE"
   fi
 
-  if [ "$ACTION" = "update" ] && [ -f "${DATA_DIR}/oopssh.db" ]; then
+  if [ -f "${DATA_DIR}/oopssh.db" ]; then
     cp -f "${DATA_DIR}/oopssh.db" "${DATA_DIR}/oopssh.db.bak"
   fi
 
@@ -473,6 +558,11 @@ run_install_or_update() {
   echo "${C_GREEN}${C_BOLD} [SUCCESS] Oopssh is installed and running!${C_RESET}"
   echo "${C_GREEN}${C_BOLD}========================================================================${C_RESET}"
   echo "  Product      : Oopssh by HeyHayann (${installed_ver})"
+  if [ -n "$PREV_MODE" ] && [ "$PREV_MODE" != "$MODE" ]; then
+    echo "  Previous     : ${PREV_MODE}${PREV_VERSION:+ (${PREV_VERSION})}"
+  elif [ -n "$PREV_VERSION" ] && [ "$PREV_VERSION" != "$installed_ver" ]; then
+    echo "  Previous     : ${PREV_VERSION}"
+  fi
   echo "  Release Tag  : ${RELEASE_TAG} (mode: ${MODE}, arch: linux/${arch})"
   echo "  Console URL  : http://${vm_ip}:${SERVER_PORT}"
   echo "  Health Check : http://127.0.0.1:${SERVER_PORT}/health"
@@ -540,19 +630,25 @@ run_uninstall() {
 }
 
 load_existing_env() {
-  if [ "$ACTION" != "update" ] && [ "$ACTION" != "repair" ]; then
-    return 0
+  if [ -x "$INSTALL_BIN" ]; then
+    PREV_VERSION="$("$INSTALL_BIN" --version 2>/dev/null || true)"
   fi
   if [ ! -f "$ENV_FILE" ]; then
     return 0
   fi
-  if [ "$MODE_EXPLICIT" -eq 0 ] && [ -z "${OOPSSH_MODE:-}" ]; then
-    local saved_mode=""
-    saved_mode="$(grep -E '^OOPSSH_MODE=' "$ENV_FILE" | head -n1 | cut -d= -f2- | tr -d '[:space:]' || true)"
-    if [ -n "$saved_mode" ]; then
-      MODE="$(normalize_mode "$saved_mode")"
+
+  local saved_mode=""
+  saved_mode="$(grep -E '^OOPSSH_MODE=' "$ENV_FILE" | head -n1 | cut -d= -f2- | tr -d '[:space:]' || true)"
+  if [ -n "$saved_mode" ]; then
+    PREV_MODE="$(normalize_mode "$saved_mode")"
+  fi
+
+  if [ "$ACTION" = "update" ] || [ "$ACTION" = "repair" ]; then
+    if [ "$MODE_EXPLICIT" -eq 0 ] && [ -z "${OOPSSH_MODE:-}" ] && [ -n "$PREV_MODE" ]; then
+      MODE="$PREV_MODE"
     fi
   fi
+
   if [ "$PORT_EXPLICIT" -eq 0 ] && [ -z "${OOPSSH_PORT:-}" ]; then
     local saved_port=""
     saved_port="$(grep -E '^SERVER_PORT=' "$ENV_FILE" | head -n1 | cut -d= -f2- | tr -d '[:space:]' || true)"
