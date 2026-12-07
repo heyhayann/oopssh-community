@@ -1,0 +1,91 @@
+HEYHAYANN PROPRIETARY SOFTWARE END-USER LICENSE AGREEMENT (EULA)
+Oopssh — Virtual Machine Management Platform
+Copyright (c) 2026 HeyHayann (Bently Rafa). All rights reserved.
+Official Websites: https://oopssh.com | https://heyhayann.com
+
+IMPORTANT — READ CAREFULLY BEFORE INSTALLING OR USING OOPSSH:
+
+This End-User License Agreement ("Agreement") is a legal agreement between you
+(either an individual or a single legal entity, "You") and HeyHayann, a sole
+proprietorship owned and operated by Bently Rafa in the Republic of the
+Philippines ("HeyHayann", "Licensor"), governing your use of the Oopssh software,
+compiled binaries, installers, documentation, and related tools ("Software").
+
+By downloading, installing, or using the Software, You agree to be bound by
+the terms of this Agreement.
+
+1. OWNERSHIP & INTELLECTUAL PROPERTY
+   The Software—including all source code, compiled binaries, UI assets,
+   architecture, documentation, and branding—is private, proprietary, and the
+   exclusive intellectual property of HeyHayann (Bently Rafa). "Oopssh" and
+   "HeyHayann" are trademarks and trade names of HeyHayann. No title or
+   ownership of intellectual property rights in the Software is transferred to
+   You. All rights not expressly granted herein are reserved by HeyHayann.
+
+2. EDITION GRANTS
+   2.1 Community / Starter Edition (Freeware — Single-VM Binary)
+       Subject to your compliance with this Agreement, HeyHayann grants You a
+       non-exclusive, non-transferable, revocable, royalty-free license to
+       install and run the compiled Oopssh Community / Starter binary on a
+       single virtual machine or host per installation, for personal or internal
+       commercial workloads.
+
+   2.2 Pro Edition (Commercial — Native Desktop App)
+       Requires an active paid Pro subscription/license from HeyHayann. Grants
+       licensed use of the Oopssh Desktop Application (macOS, Windows, Linux)
+       to connect to and manage multiple enrolled Oopssh VMs within your
+       permitted device/seat quota.
+
+   2.3 Enterprise Edition (Commercial — Desktop App + Team Fleet Hub)
+       Requires an active paid Enterprise agreement/license from HeyHayann.
+       Grants licensed organizational use of the Oopssh Desktop Application,
+       Self-Hosted Team Fleet Hub, unlimited fleet capabilities, and any
+       agreed Done-For-You Environment Setup or SLA services.
+
+3. RESTRICTIONS
+   Unless expressly authorized in writing by HeyHayann, You shall NOT:
+   (a) Copy, modify, adapt, translate, or create derivative works of the
+       Software or its source code;
+   (b) Reverse-engineer, decompile, disassemble, or attempt to extract the
+       source code or cryptographic keys of the Software, except to the extent
+       strictly permitted by mandatory applicable law;
+   (c) Redistribute, sublicense, rent, lease, lend, sell, or bundle the
+       Software (or offer Oopssh itself as a competing hosted control plane or
+       resold product) to third parties;
+   (d) Bypass, disable, or tamper with license verification, seat checks, or
+       hub pairing controls; or
+   (e) Remove, obscure, or alter any copyright, trademark, or proprietary
+       notices ("Oopssh", "HeyHayann") in the Software or UI.
+
+4. USER RESPONSIBILITIES ON MANAGED VMS
+   You are solely responsible for the security, backups, firewall rules,
+   Samba share access, TLS certificates, OS updates, and legal compliance of
+   applications and data hosted on your virtual machines. Destructive host
+   operations (including disk formatting, RAID creation, database deletion,
+   and firewall modifications) execute on infrastructure You own or administer
+   at your own risk.
+
+5. DISCLAIMER OF WARRANTIES
+   TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, THE SOFTWARE (INCLUDING
+   THE FREE COMMUNITY / STARTER EDITION) IS PROVIDED "AS IS" AND "AS AVAILABLE"
+   WITH ALL FAULTS AND WITHOUT WARRANTY OF ANY KIND, EXPRESS, IMPLIED, OR
+   STATUTORY, INCLUDING WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR
+   PURPOSE, TITLE, OR NON-INFRINGEMENT.
+
+6. LIMITATION OF LIABILITY
+   TO THE MAXIMUM EXTENT PERMITTED BY APPLICABLE LAW, IN NO EVENT SHALL
+   HEYHAYANN OR BENTLY RAFA BE LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL,
+   CONSEQUENTIAL, OR EXEMPLARY DAMAGES, OR ANY LOSS OF DATA, PROFITS, REVENUE,
+   OR BUSINESS INTERRUPTION ARISING OUT OF OR IN CONNECTION WITH YOUR USE OF
+   THE SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGES.
+
+7. TERMINATION
+   This Agreement is effective until terminated. Your rights terminate
+   automatically without notice if You fail to comply with any term of this
+   Agreement. Upon termination, You must cease all use and destroy all copies
+   of the Software.
+
+8. GOVERNING LAW
+   This Agreement shall be governed by and construed in accordance with the
+   laws of the Republic of the Philippines, without regard to conflict-of-law
+   principles.
