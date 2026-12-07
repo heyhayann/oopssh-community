@@ -147,36 +147,116 @@ Usage:
   curl -fsSL https://oopssh.com/install.sh | sudo bash -s -- [options]
 
 Options:
-  --mode=<mode>      Release edition to install (default: all):
-                       all | database-server | file-manager |
-                       hosting-server | monitoring | storage-bucket
-  --tag=<tag>        Specific GitHub Release tag (e.g. v0.1.0 or monitoring-v0.1.0)
+  --mode=<mode>      Configure runtime OOPSSH_MODE lock:
+                       all (unlocked) | monitoring | file-manager |
+                       database-server | storage-bucket | hosting-server | strict-client
+  --tag=<tag>        Specific GitHub Release tag (e.g. v0.1.0)
   --repo=<owner/repo> GitHub repository hosting releases (default: ${DEFAULT_REPO})
   --port=<port>      Control-plane HTTP port (default: ${DEFAULT_PORT})
   --tarball=<path>   Install offline from a local release .tar.gz archive
   --update           Update binary & frontend while preserving /var/lib/oopssh & /var/www
+  --switch-mode      Switch OOPSSH_MODE locally without re-downloading binaries
   --repair           Verify & repair directories, permissions, SQLite integrity & systemd
   --uninstall        Stop & remove OOPSSH service, binary & /opt/oopssh
   --keep-services    With --uninstall: keep /var/www services & /var/lib/oopssh data
   --purge-all        With --uninstall: also remove /var/lib/oopssh data & /etc/oopssh
-  -y, --yes, --force Confirm switching from an existing different mode without prompting
+  -y, --yes, --force Confirm prompts / accept defaults non-interactively
   -h, --help         Show this help message
+
+CLI Examples:
+  sudo oopssh switch-mode              # Interactive numbered mode selector
+  sudo oopssh switch-mode monitoring   # Lock VM to Monitoring mode only
+  sudo oopssh switch-mode all          # Unlock all modules (choose Self-Owned / Client in UI)
 EOF
 }
 
 normalize_mode() {
   case "$1" in
     all|full|self-owned-vm|standard|default) echo "all" ;;
+    strict-client|client|client-deployment) echo "strict-client" ;;
     database-server|db) echo "database-server" ;;
     file-manager|file-management|files) echo "file-manager" ;;
     hosting-server|hosting) echo "hosting-server" ;;
     monitoring|otlp) echo "monitoring" ;;
     storage-bucket|storage) echo "storage-bucket" ;;
     *)
-      echo "${C_RED}[ERR] Unknown mode '$1'. Valid modes: all, database-server, file-manager, hosting-server, monitoring, storage-bucket${C_RESET}" >&2
+      echo "${C_RED}[ERR] Unknown mode '$1'. Valid modes: all, monitoring, file-manager, database-server, storage-bucket, hosting-server, strict-client${C_RESET}" >&2
       exit 2
       ;;
   esac
+}
+
+mode_to_profile() {
+  case "$1" in
+    monitoring) echo "monitoring" ;;
+    file-manager) echo "file-management" ;;
+    database-server) echo "database-server" ;;
+    storage-bucket) echo "storage-bucket" ;;
+    hosting-server) echo "hosting-server" ;;
+    strict-client) echo "strict-client" ;;
+    *) echo "" ;;
+  esac
+}
+
+tty_available() {
+  [ -t 0 ] || { [ -r /dev/tty ] && [ -w /dev/tty ]; }
+}
+
+tty_prompt_read() {
+  local prompt_text="$1"
+  local __var_name="$2"
+  local input_val=""
+  if [ -t 0 ]; then
+    read -r -p "$prompt_text" input_val || true
+  elif { exec 3<>/dev/tty; } 2>/dev/null; then
+    printf "%s" "$prompt_text" >&3
+    read -r input_val <&3 || true
+    exec 3<&-
+  fi
+  printf -v "$__var_name" '%s' "$input_val"
+}
+
+prompt_mode_selection() {
+  local title="${1:-Select OOPSSH VM Mode}"
+  local default_mode="${2:-all}"
+
+  echo "${C_BOLD}${title}:${C_RESET}"
+  echo "  1) all              - Full OOPSSH (choose Self-Owned VM or Client Deployment in UI)"
+  echo "  2) monitoring       - Monitoring only (OTLP + alerts; disables other modules)"
+  echo "  3) file-manager     - File Management only (Files, Disks & RAID, Samba)"
+  echo "  4) database-server  - Database Server only (PostgreSQL & MySQL, Network)"
+  echo "  5) storage-bucket   - Storage Bucket only (Buckets, File Manager, Disks & RAID, Samba)"
+  echo "  6) hosting-server   - Hosting Server only (Services, Pipelines, Monitoring, Network)"
+  echo "  7) strict-client    - Client Deployment (locked strict-client mode)"
+  echo ""
+
+  local default_num="1"
+  case "$default_mode" in
+    all) default_num="1" ;;
+    monitoring) default_num="2" ;;
+    file-manager) default_num="3" ;;
+    database-server) default_num="4" ;;
+    storage-bucket) default_num="5" ;;
+    hosting-server) default_num="6" ;;
+    strict-client) default_num="7" ;;
+  esac
+
+  local choice=""
+  tty_prompt_read "Enter choice [1-7] (default ${default_num} - ${default_mode}): " choice
+  choice="${choice:-$default_num}"
+  case "$choice" in
+    1) MODE="all" ;;
+    2) MODE="monitoring" ;;
+    3) MODE="file-manager" ;;
+    4) MODE="database-server" ;;
+    5) MODE="storage-bucket" ;;
+    6) MODE="hosting-server" ;;
+    7) MODE="strict-client" ;;
+    *) MODE="$(normalize_mode "$choice")" ;;
+  esac
+  MODE_EXPLICIT=1
+  echo "  Selected mode: ${C_CYAN}${MODE}${C_RESET}"
+  echo ""
 }
 
 parse_args() {
@@ -193,16 +273,28 @@ parse_args() {
       --tarball=*) CUSTOM_TARBALL="${1#*=}" ;;
       --tarball) shift; CUSTOM_TARBALL="${1:-}" ;;
       --update) ACTION="update" ;;
+      --switch-mode|--mode-switch) ACTION="switch-mode" ;;
+      --switch-mode=*) ACTION="switch-mode"; MODE="$(normalize_mode "${1#*=}")"; MODE_EXPLICIT=1 ;;
       --repair) ACTION="repair" ;;
       --uninstall|--delete) ACTION="uninstall" ;;
       --keep-services) KEEP_SERVICES=1 ;;
       --purge-all) PURGE_ALL=1 ;;
       -y|--yes|--force) FORCE_MODE_SWITCH=1 ;;
       -h|--help) usage; exit 0 ;;
-      *)
+      -*)
         echo "${C_RED}[ERR] Unknown argument: $1${C_RESET}" >&2
         usage
         exit 2
+        ;;
+      *)
+        if [ "$ACTION" = "switch-mode" ] && [ "$MODE_EXPLICIT" -eq 0 ]; then
+          MODE="$(normalize_mode "$1")"
+          MODE_EXPLICIT=1
+        else
+          echo "${C_RED}[ERR] Unknown argument: $1${C_RESET}" >&2
+          usage
+          exit 2
+        fi
         ;;
     esac
     shift || true
@@ -277,18 +369,13 @@ resolve_release_tag() {
       return 1
     fi
 
-    # Match mode-prefixed tag (e.g. monitoring-v0.1.0), else standard v* tag (for mode=all).
     local tags
     tags="$(printf '%s\n' "$json" | sed -n 's/.*"tag_name":[[:space:]]*"\([^"]*\)".*/\1/p')"
     if [ -z "$tags" ]; then
       break
     fi
 
-    if [ "$MODE" != "all" ]; then
-      matched="$(printf '%s\n' "$tags" | grep -E "^${MODE}-v" | head -n 1 || true)"
-    else
-      matched="$(printf '%s\n' "$tags" | grep -E "^v" | head -n 1 || true)"
-    fi
+    matched="$(printf '%s\n' "$tags" | grep -E "^v" | head -n 1 || true)"
 
     if [ -n "$matched" ]; then
       echo "$matched"
@@ -416,9 +503,8 @@ confirm_mode_switch() {
   echo "${C_YELLOW}${C_BOLD}[WARN] Existing OOPSSH installation detected with a different mode.${C_RESET}"
   echo "  Installed Mode : ${PREV_MODE}${PREV_VERSION:+ (${PREV_VERSION})}"
   echo "  Requested Mode : ${MODE}"
-  echo "  Note           : Only one OOPSSH edition runs per VM on the default paths/port (${SERVER_PORT})."
-  echo "                   Proceeding replaces the binary, frontend, and systemd unit, updates"
-  echo "                   OOPSSH_MODE=${MODE} in ${ENV_FILE}, and keeps ${DATA_DIR} & ${WWW_ROOT}."
+  echo "  Note           : Changing OOPSSH_MODE updates ${ENV_FILE}, restricts or unlocks"
+  echo "                   active modules, and preserves ${DATA_DIR} & ${WWW_ROOT}."
   echo ""
 
   if [ "$FORCE_MODE_SWITCH" -eq 1 ]; then
@@ -428,12 +514,8 @@ confirm_mode_switch() {
   fi
 
   local reply=""
-  if [ -t 0 ]; then
-    read -r -p "  Switch OOPSSH from '${PREV_MODE}' to '${MODE}'? [y/N]: " reply || true
-  elif { exec 3<>/dev/tty; } 2>/dev/null; then
-    printf "  Switch OOPSSH from '%s' to '%s'? [y/N]: " "$PREV_MODE" "$MODE" >&3
-    read -r reply <&3 || true
-    exec 3<&-
+  if tty_available; then
+    tty_prompt_read "  Switch OOPSSH from '${PREV_MODE}' to '${MODE}'? [y/N]: " reply
   else
     echo "${C_RED}[ERR] Refusing to switch '${PREV_MODE}' to '${MODE}' in non-interactive mode.${C_RESET}" >&2
     echo "  Re-run with --force (or --yes) to switch modes, or run 'sudo oopssh update' to update '${PREV_MODE}'." >&2
@@ -451,7 +533,25 @@ confirm_mode_switch() {
   esac
 }
 
+sync_profile_file() {
+  local target_profile
+  target_profile="$(mode_to_profile "$MODE")"
+  mkdir -p "$DATA_DIR"
+  chmod 750 "$DATA_DIR"
+  local profile_file="${DATA_DIR}/host_profile.json"
+  if [ -n "$target_profile" ]; then
+    printf '{\n  "setupProfile": "%s"\n}\n' "$target_profile" >"$profile_file"
+    chmod 600 "$profile_file"
+  elif [ "$ACTION" = "switch-mode" ] && [ -n "$PREV_MODE" ] && [ "$PREV_MODE" != "all" ] && [ -f "$profile_file" ]; then
+    rm -f "$profile_file"
+  fi
+}
+
 run_install_or_update() {
+  if [ "$ACTION" = "install" ] && [ "$MODE_EXPLICIT" -eq 0 ] && [ -z "${OOPSSH_MODE:-}" ] && [ "$FORCE_MODE_SWITCH" -eq 0 ] && tty_available; then
+    prompt_mode_selection "Select OOPSSH VM Mode" "${PREV_MODE:-all}"
+  fi
+
   confirm_mode_switch
 
   TOTAL_STEPS=8
@@ -462,7 +562,7 @@ run_install_or_update() {
   TMP_DIR="$(mktemp -d)"
 
   render_progress 2 "$TOTAL_STEPS" "Resolving GitHub Release tag (${RELEASE_REPO}, mode: ${MODE})..."
-  local archive_name="oopssh-${MODE}-linux-${arch}.tar.gz"
+  local archive_name="oopssh-linux-${arch}.tar.gz"
   local archive_path="${TMP_DIR}/${archive_name}"
   local checksums_path="${TMP_DIR}/SHA256SUMS.txt"
 
@@ -479,8 +579,8 @@ run_install_or_update() {
     local mirror_dl="${DEFAULT_MIRROR_URL%/}/${RELEASE_TAG}"
     if ! github_curl "${base_dl}/${archive_name}" "$archive_path" 2>>"$LOG_FILE"; then
       if ! github_curl "${mirror_dl}/${archive_name}" "$archive_path" 2>>"$LOG_FILE"; then
-        # Fallback asset naming if release uses generic archive name oopssh-linux-<arch>.tar.gz
-        archive_name="oopssh-linux-${arch}.tar.gz"
+        # Fallback asset naming if release uses legacy oopssh-all-linux-<arch>.tar.gz
+        archive_name="oopssh-all-linux-${arch}.tar.gz"
         archive_path="${TMP_DIR}/${archive_name}"
         if ! github_curl "${base_dl}/${archive_name}" "$archive_path" 2>>"$LOG_FILE"; then
           github_curl "${mirror_dl}/${archive_name}" "$archive_path"
@@ -538,6 +638,7 @@ run_install_or_update() {
 
   render_progress 6 "$TOTAL_STEPS" "Configuring /var/lib/oopssh, /etc/oopssh & system-pm2..."
   ensure_system_pm2_user
+  sync_profile_file
   write_systemd_and_env
 
   render_progress 7 "$TOTAL_STEPS" "Enabling and starting oopssh.service..."
@@ -572,10 +673,67 @@ run_install_or_update() {
   echo "  Next Steps:"
   echo "    1. Open http://${vm_ip}:${SERVER_PORT} in your browser to complete one-time setup."
   echo "    2. Manage service : systemctl status oopssh.service"
-  echo "    3. Maintenance    : sudo oopssh update | sudo oopssh repair"
+  echo "    3. Maintenance    : sudo oopssh update | sudo oopssh switch-mode | sudo oopssh repair"
   echo ""
   echo "  License: Copyright (c) 2026 HeyHayann · Proprietary EULA"
   echo "  Website: https://oopssh.com | https://heyhayann.com"
+  echo "${C_GREEN}${C_BOLD}========================================================================${C_RESET}"
+}
+
+run_switch_mode() {
+  require_linux_systemd
+  if [ ! -x "$INSTALL_BIN" ] && [ ! -f "$ENV_FILE" ]; then
+    echo "${C_RED}[ERR] OOPSSH is not installed yet on this VM. Run the installer first.${C_RESET}" >&2
+    exit 1
+  fi
+
+  if [ "$MODE_EXPLICIT" -eq 0 ] && [ -z "${OOPSSH_MODE:-}" ]; then
+    if tty_available; then
+      prompt_mode_selection "Switch OOPSSH VM Mode (current: ${PREV_MODE:-all})" "${PREV_MODE:-all}"
+    else
+      echo "${C_RED}[ERR] Missing target mode in non-interactive shell.${C_RESET}" >&2
+      echo "  Usage: sudo oopssh switch-mode <all|monitoring|file-manager|database-server|storage-bucket|hosting-server|strict-client> [-y]" >&2
+      exit 2
+    fi
+  fi
+
+  if [ -n "$PREV_MODE" ] && [ "$PREV_MODE" = "$MODE" ]; then
+    echo "${C_CYAN}[INFO] OOPSSH is already configured in '${MODE}' mode.${C_RESET}"
+    set_env_var "OOPSSH_MODE" "$MODE"
+    sync_profile_file
+    log_cmd systemctl restart oopssh.service
+    verify_health
+    echo "${C_GREEN}${C_BOLD}[SUCCESS] Verified OOPSSH mode '${MODE}' and restarted oopssh.service.${C_RESET}"
+    return 0
+  fi
+
+  confirm_mode_switch
+
+  TOTAL_STEPS=4
+  render_progress 1 "$TOTAL_STEPS" "Updating OOPSSH_MODE=${MODE} in ${ENV_FILE}..."
+  set_env_var "OOPSSH_MODE" "$MODE"
+
+  render_progress 2 "$TOTAL_STEPS" "Syncing host profile state in ${DATA_DIR}..."
+  sync_profile_file
+  write_systemd_and_env
+
+  render_progress 3 "$TOTAL_STEPS" "Restarting oopssh.service in '${MODE}' mode..."
+  log_cmd systemctl daemon-reload
+  log_cmd systemctl restart oopssh.service
+
+  render_progress 4 "$TOTAL_STEPS" "Verifying live control-plane health..."
+  verify_health
+
+  local vm_ip
+  vm_ip="$(detect_vm_ip)"
+  echo ""
+  echo "${C_GREEN}${C_BOLD}========================================================================${C_RESET}"
+  echo "${C_GREEN}${C_BOLD} [SUCCESS] OOPSSH switched to '${MODE}' mode!${C_RESET}"
+  echo "${C_GREEN}${C_BOLD}========================================================================${C_RESET}"
+  echo "  Previous Mode : ${PREV_MODE:-unknown}"
+  echo "  Active Mode   : ${MODE}$( [ "$MODE" = "all" ] && echo " (unlocked)" || echo " (locked)" )"
+  echo "  Console URL   : http://${vm_ip}:${SERVER_PORT}"
+  echo "  Config File   : ${ENV_FILE}"
   echo "${C_GREEN}${C_BOLD}========================================================================${C_RESET}"
 }
 
@@ -643,6 +801,10 @@ load_existing_env() {
     PREV_MODE="$(normalize_mode "$saved_mode")"
   fi
 
+  if [ "$ACTION" = "switch-mode" ] && [ "$MODE_EXPLICIT" -eq 0 ] && [ -n "${OOPSSH_MODE:-}" ]; then
+    MODE="$(normalize_mode "$OOPSSH_MODE")"
+  fi
+
   if [ "$ACTION" = "update" ] || [ "$ACTION" = "repair" ]; then
     if [ "$MODE_EXPLICIT" -eq 0 ] && [ -z "${OOPSSH_MODE:-}" ] && [ -n "$PREV_MODE" ]; then
       MODE="$PREV_MODE"
@@ -665,6 +827,7 @@ print_banner
 
 case "$ACTION" in
   install|update) run_install_or_update ;;
+  switch-mode) run_switch_mode ;;
   repair) run_repair ;;
   uninstall) run_uninstall ;;
 esac
